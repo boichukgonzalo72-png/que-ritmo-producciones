@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QUE RITMO PRODUCCIONES — Panel DJ</title>
+<style>
+:root{--bg:#090b13;--panel:#121827;--line:#27344d;--blue:#159cff;--pink:#f02caa;--txt:#f5f7fb;--muted:#9ba8bd}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top right,#152545 0,#090b13 48%);color:var(--txt);font:16px Arial,sans-serif;min-height:100vh;padding:24px}
+main{max-width:760px;margin:35px auto}.brand{font-weight:800;letter-spacing:2px;color:#fff;font-size:24px}.brand span{color:var(--pink)}.sub{color:var(--muted);margin:8px 0 24px}
+.card{background:rgba(18,24,39,.96);border:1px solid var(--line);border-radius:16px;padding:22px;margin:16px 0;box-shadow:0 14px 40px #0005}
+h2{font-size:19px;margin:0 0 16px}label{display:block;color:var(--muted);font-size:13px;margin:12px 0 6px}
+input{width:100%;padding:13px;border-radius:9px;border:1px solid var(--line);background:#0b1120;color:white;font-size:16px}
+button{border:0;border-radius:9px;padding:12px 17px;color:white;font-weight:700;cursor:pointer;background:linear-gradient(90deg,var(--blue),#566cff);margin-top:14px}
+button.secondary{background:#29344a}button.danger{background:#8e285f}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}
+.note{font-size:13px;color:var(--muted);line-height:1.5}.status{padding:10px 12px;border-radius:8px;background:#0b1120;color:#c5d2e8;margin-top:12px;white-space:pre-wrap}
+.hidden{display:none}.event{border:1px solid var(--line);border-radius:10px;padding:13px;margin:10px 0}.event strong{display:block;margin-bottom:5px}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">QUE RITMO <span>PRODUCCIONES</span></div>
+  <div class="sub">Panel privado del DJ</div>
+
+  <section class="card" id="loginCard">
+    <h2>Ingresar</h2>
+    <label>Correo electrónico</label><input id="email" type="email" autocomplete="username" placeholder="Tu correo">
+    <label>Contraseña</label><input id="password" type="password" autocomplete="current-password" placeholder="Tu contraseña">
+    <button id="loginBtn">Iniciar sesión</button>
+    <div class="status" id="loginStatus">Ingresá con el usuario creado en Supabase.</div>
+  </section>
+
+  <section class="card hidden" id="panel">
+    <div class="row" style="align-items:center"><h2 style="flex:2">Panel de control</h2><button class="secondary" id="logoutBtn">Cerrar sesión</button></div>
+    <h2>Evento</h2>
+    <label>Nombre del evento</label><input id="eventName" placeholder="Ej. Baile del sábado">
+    <button id="createBtn">Crear y activar evento</button>
+    <div id="events"></div>
+    <h2 style="margin-top:24px">Pedidos de canciones</h2>
+    <button class="secondary" id="refreshBtn">Actualizar pedidos</button>
+    <div id="requests"></div>
+    <div class="status" id="panelStatus">Conectado.</div>
+  </section>
+  <p class="note">Versión inicial de conexión. Todavía no incluye el QR público ni el cobro de propinas con Mercado Pago. La prioridad por propina deberá activarse únicamente después de confirmar el pago en el servidor.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://chynyyvvtndzlaocgpkh.supabase.co";
+const SUPABASE_KEY = "sb_publishable_7gSRmkpKAS5-4QDLiLcTMw_tZgWbFEj";
+const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+function msg(id,t){$(id).textContent=t}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function load(){
+  const {data:events,error:e}=await client.from("events").select("*").order("created_at",{ascending:false});
+  if(e){msg("panelStatus","Error al leer eventos: "+e.message);return}
+  $("events").innerHTML=(events||[]).map(v=>`<div class="event"><strong>${esc(v.name||v.title||"Evento")}</strong><span class="note">Estado: ${esc(v.status||"—")}</span></div>`).join("")||'<p class="note">Todavía no hay eventos.</p>';
+  const active=(events||[]).find(v=>v.status==="active");
+  if(!active){$("requests").innerHTML='<p class="note">No hay un evento activo.</p>';return}
+  const {data:req,error:r}=await client.from("song_requests").select("*").eq("event_id",active.id).order("created_at",{ascending:true});
+  if(r){$("requests").innerHTML="No se pudieron cargar pedidos: "+esc(r.message);return}
+  $("requests").innerHTML=(req||[]).map(v=>`<div class="event"><strong>${esc(v.song_title||v.title||"Canción")} — ${esc(v.artist||"Artista no indicado")}</strong><span class="note">Estado: ${esc(v.status||"pendiente")}</span></div>`).join("")||'<p class="note">Aún no hay pedidos.</p>';
+}
+$("loginBtn").onclick=async()=>{
+ msg("loginStatus","Conectando…");
+ const {error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+ if(error){msg("loginStatus","No se pudo iniciar sesión: "+error.message);return}
+ $("loginCard").classList.add("hidden");$("panel").classList.remove("hidden");msg("panelStatus","Sesión iniciada.");await load();
+};
+$("logoutBtn").onclick=async()=>{await client.auth.signOut();$("panel").classList.add("hidden");$("loginCard").classList.remove("hidden");msg("loginStatus","Sesión cerrada.")};
+$("createBtn").onclick=async()=>{
+ const name=$("eventName").value.trim();if(!name){msg("panelStatus","Escribí el nombre del evento.");return}
+ msg("panelStatus","Creando evento…");
+ const {error}=await client.from("events").insert({name,status:"active"});
+ if(error){msg("panelStatus","No se pudo crear: "+error.message);return}
+ $("eventName").value="";msg("panelStatus","Evento creado. Revisando…");await load();
+};
+$("refreshBtn").onclick=load;
+</script>
+</body></html>
