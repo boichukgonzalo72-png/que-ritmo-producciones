@@ -1,0 +1,211 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QUE RITMO PRODUCCIONES - Pedí tu canción</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 25px 15px;
+      background: #090a10;
+      color: white;
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 480px;
+      background: #151722;
+      border: 1px solid #292d40;
+      border-radius: 22px;
+      padding: 28px 22px;
+      box-shadow: 0 0 35px #008cff18;
+    }
+    .logo {
+      text-align: center;
+      font-size: 27px;
+      font-weight: 900;
+      letter-spacing: 1px;
+    }
+    .logo span { color: #00aaff; }
+    .subtitle {
+      text-align: center;
+      color: #f044c5;
+      font-size: 13px;
+      letter-spacing: 2px;
+      margin: 5px 0 25px;
+    }
+    h2 { text-align: center; font-size: 21px; }
+    .event {
+      text-align: center;
+      color: #00b7ff;
+      font-weight: bold;
+      margin-bottom: 24px;
+    }
+    label {
+      display: block;
+      margin: 15px 0 7px;
+      color: #ddd;
+      font-size: 14px;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid #34394d;
+      background: #0d101a;
+      color: white;
+      font-size: 16px;
+      outline: none;
+    }
+    input:focus, textarea:focus { border-color: #00aaff; }
+    textarea { resize: vertical; min-height: 75px; }
+    button {
+      width: 100%;
+      margin-top: 22px;
+      padding: 16px;
+      border: none;
+      border-radius: 11px;
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      background: linear-gradient(100deg, #008cff, #d82caa);
+    }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    #message {
+      text-align: center;
+      margin-top: 18px;
+      line-height: 1.5;
+      font-size: 14px;
+    }
+    .footer {
+      text-align: center;
+      color: #777;
+      font-size: 11px;
+      margin-top: 25px;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <div class="logo">QUE <span>RITMO</span></div>
+    <div class="subtitle">PRODUCCIONES</div>
+    <h2>¡Pedí tu canción!</h2>
+    <div class="event" id="eventName">Buscando evento...</div>
+
+    <form id="requestForm">
+      <label for="song">Nombre de la canción *</label>
+      <input id="song" maxlength="150" required placeholder="¿Qué canción querés escuchar?">
+
+      <label for="artist">Artista *</label>
+      <input id="artist" maxlength="150" required placeholder="¿Quién la canta?">
+
+      <label for="requester">Tu nombre (opcional)</label>
+      <input id="requester" maxlength="100" placeholder="¿Cómo te llamás?">
+
+      <label for="dedication">Dedicatoria (opcional)</label>
+      <textarea id="dedication" maxlength="500" placeholder="Dejá tu mensaje o dedicatoria..."></textarea>
+
+      <button id="sendButton" type="submit" disabled>ENVIAR MI PEDIDO</button>
+    </form>
+
+    <div id="message" role="status"></div>
+    <div class="footer">QUE RITMO PRODUCCIONES ©</div>
+  </main>
+
+  <script>
+    const SUPABASE_URL = "https://chyynyvvtndzlaocgpkh.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_7gSRmkpKAS5-4QDLiLcTMw_tZgWbFEj";
+
+    const supabaseClient = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_KEY
+    );
+
+    let activeEvent = null;
+    const form = document.getElementById("requestForm");
+    const button = document.getElementById("sendButton");
+    const message = document.getElementById("message");
+
+    async function loadEvent() {
+      const { data, error } = await supabaseClient
+        .from("events")
+        .select("id, name")
+        .eq("status", "active")
+        .eq("requests_open", true)
+        .limit(1)
+        .maybeSingle();
+
+      if (error) {
+        document.getElementById("eventName").textContent = "No pudimos cargar el evento.";
+        message.textContent = "Intentá nuevamente más tarde.";
+        console.error(error);
+        return;
+      }
+
+      if (!data) {
+        document.getElementById("eventName").textContent = "No hay eventos abiertos.";
+        message.textContent = "Por el momento no se reciben pedidos.";
+        return;
+      }
+
+      activeEvent = data;
+      document.getElementById("eventName").textContent = data.name;
+      button.disabled = false;
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!activeEvent) return;
+
+      button.disabled = true;
+      button.textContent = "ENVIANDO...";
+      message.textContent = "";
+
+      const song = document.getElementById("song").value.trim();
+      const artist = document.getElementById("artist").value.trim();
+      const requester = document.getElementById("requester").value.trim();
+      const dedication = document.getElementById("dedication").value.trim();
+
+      const { error } = await supabaseClient
+        .from("song_requests")
+        .insert({
+          event_id: activeEvent.id,
+          song_title: song,
+          artist: artist,
+          requester_name: requester || null,
+          dedication: dedication || null,
+          status: "pending",
+          priority: false,
+          priority_amount_ars: 0,
+          payment_status: "not_required",
+          payment_id: null,
+          paid_at: null
+        });
+
+      if (error) {
+        console.error(error);
+        message.textContent = "No se pudo enviar el pedido. Intentá nuevamente.";
+        button.disabled = false;
+        button.textContent = "ENVIAR MI PEDIDO";
+        return;
+      }
+
+      form.reset();
+      message.textContent = "¡Tu pedido fue enviado correctamente! 🎶";
+      button.textContent = "ENVIAR MI PEDIDO";
+      button.disabled = false;
+    });
+
+    loadEvent();
+  </script>
+</body>
+</html>
