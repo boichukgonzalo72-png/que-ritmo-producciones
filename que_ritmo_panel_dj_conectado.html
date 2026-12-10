@@ -60,7 +60,30 @@ async function load(){
   if(!active){$("requests").innerHTML='<p class="note">No hay un evento activo.</p>';return}
   const {data:req,error:r}=await client.from("song_requests").select("*").eq("event_id",active.id).order("created_at",{ascending:true});
   if(r){$("requests").innerHTML="No se pudieron cargar pedidos: "+esc(r.message);return}
-  $("requests").innerHTML=(req||[]).map(v=>`<div class="event"><strong>${esc(v.song_title||v.title||"Canción")} — ${esc(v.artist||"Artista no indicado")}</strong><span class="note">Estado: ${esc(v.status||"pendiente")}</span></div>`).join("")||'<p class="note">Aún no hay pedidos.</p>';
+ $("requests").innerHTML=(req||[]).map(v=>`
+  <div class="event">
+    <strong>${esc(v.song_title)} — ${esc(v.artist||"Artista no indicado")}</strong>
+    <span class="note">Estado: ${esc(v.status||"pendiente")}</span>
+    <div class="row">
+      <button onclick="cambiarEstado('${v.id}','playing')">Sonando</button>
+      <button onclick="cambiarEstado('${v.id}','played')">Reproducida</button>
+      <button class="danger" onclick="cambiarEstado('${v.id}','rejected')">Rechazar</button>
+    </div>
+  </div>
+`).join("")||'<p class="note">Aún no hay pedidos.</p>';
+  async function cambiarEstado(id, nuevoEstado){
+  const {error}=await client
+    .from("song_requests")
+    .update({status:nuevoEstado})
+    .eq("id",id);
+
+  if(error){
+    msg("panelStatus","No se pudo cambiar el estado: "+error.message);
+    return;
+  }
+
+  msg("panelStatus","Estado actualizado correctamente.");
+  await load();
 }
 $("loginBtn").onclick=async()=>{
  msg("loginStatus","Conectando…");
