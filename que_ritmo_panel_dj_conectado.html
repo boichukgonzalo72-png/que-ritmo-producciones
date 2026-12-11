@@ -82,7 +82,7 @@ button.played{background:#167b57}
     <div id="requests"></div>
     <div class="status" id="panelStatus">Conectado.</div>
   </section>
-
+<div class="status" id="realtimeStatus">Conexión en tiempo real: esperando...</div>
   <p class="note">
     Panel privado de QUE RITMO PRODUCCIONES.
     Las propinas y prioridades se incorporarán con confirmación segura del pago.
@@ -253,7 +253,7 @@ function activarTiempoReal(){
 }
     )
    .subscribe((status) => {
-  msg("panelStatus", "Conexión en tiempo real: " + status);
+  msg("realtimeStatus", "Conexión en tiempo real: " + status);
 });
 }
 $("refreshBtn").onclick = load;
