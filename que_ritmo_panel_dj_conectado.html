@@ -61,9 +61,7 @@ button{
 button.secondary{background:#29344a}
 button.danger{background:#8e285f}
 button.played{background:#167b57}
-button.confirm{
-  background:linear-gradient(90deg,#008cff,#00c5e8);
-}
+button.confirm{background:linear-gradient(90deg,#008cff,#00c5e8)}
 .row{display:flex;gap:10px;flex-wrap:wrap}
 .row>*{flex:1}
 .note{font-size:13px;color:var(--muted);line-height:1.5}
@@ -122,18 +120,12 @@ button.confirm{
 
   <section class="card" id="loginCard">
     <h2>Ingresar</h2>
-
     <label>Correo electrónico</label>
     <input id="email" type="email" autocomplete="username" placeholder="Tu correo">
-
     <label>Contraseña</label>
     <input id="password" type="password" autocomplete="current-password" placeholder="Tu contraseña">
-
     <button id="loginBtn">Iniciar sesión</button>
-
-    <div class="status" id="loginStatus">
-      Ingresá con el usuario creado en Supabase.
-    </div>
+    <div class="status" id="loginStatus">Ingresá con el usuario creado en Supabase.</div>
   </section>
 
   <section class="card hidden" id="panel">
@@ -144,37 +136,26 @@ button.confirm{
     </div>
 
     <h2>Evento</h2>
-
     <label>Nombre del evento</label>
     <input id="eventName" placeholder="Ej. Baile del sábado">
-
     <button id="createBtn">Crear y activar evento</button>
-
     <div id="events"></div>
 
     <h2 style="margin-top:24px">Pedidos de canciones</h2>
-
     <p class="note">
       Los pedidos con propina se destacan en celeste.
       Comprobá el ingreso en Mercado Pago antes de confirmar la prioridad.
     </p>
 
-    <button class="secondary" id="refreshBtn">
-      Actualizar pedidos
-    </button>
-
+    <button class="secondary" id="refreshBtn">Actualizar pedidos</button>
     <div id="requests"></div>
 
     <div class="status" id="panelStatus">Conectado.</div>
-    <div class="status" id="realtimeStatus">
-      Conexión en tiempo real: esperando...
-    </div>
+    <div class="status" id="realtimeStatus">Conexión en tiempo real: esperando...</div>
 
   </section>
 
-  <p class="note">
-    Panel privado de QUE RITMO PRODUCCIONES.
-  </p>
+  <p class="note">Panel privado de QUE RITMO PRODUCCIONES.</p>
 
 </main>
 
@@ -182,14 +163,9 @@ button.confirm{
 
 <script>
 const SUPABASE_URL = "https://chyynyvvtndzlaocgpkh.supabase.co";
-
 const SUPABASE_KEY = "sb_publishable_7gSRmkpKAS5-4QDLiLcTMw_tZgWbFEj";
 
-const client = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
-
+const client = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $ = id => document.getElementById(id);
 
 let canalPedidos = null;
@@ -200,44 +176,33 @@ function msg(id,text){
 
 function esc(s){
   return String(s ?? "").replace(/[&<>"']/g,c => ({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#39;"
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
   }[c]));
 }
 
 function ordenarPedidos(pedidos){
-
   return pedidos.sort((a,b)=>{
-
     function rango(v){
       if(v.status === "playing") return 0;
-
-      if(v.status === "pending" && v.priority) return 1;
-
+      if(v.status === "pending" && v.priority === true) return 1;
       if(v.status === "pending") return 2;
-
       return 3;
     }
 
     const diferencia = rango(a)-rango(b);
-
     if(diferencia !== 0) return diferencia;
 
-    if(a.priority && b.priority){
+    if(a.status === "pending" && b.status === "pending" &&
+       a.priority === true && b.priority === true){
       return new Date(a.paid_at || a.created_at) -
              new Date(b.paid_at || b.created_at);
     }
 
-    return new Date(a.created_at) -
-           new Date(b.created_at);
+    return new Date(a.created_at) - new Date(b.created_at);
   });
 }
 
 async function load(){
-
   msg("panelStatus","Actualizando información...");
 
   const {data:events,error:e} = await client
@@ -250,19 +215,17 @@ async function load(){
     return;
   }
 
-  $("events").innerHTML = (events || []).map(v => `
+  $("events").innerHTML = (events || []).map(v=>`
     <div class="event">
       <strong>${esc(v.name || v.title || "Evento")}</strong>
       <span class="note">Estado: ${esc(v.status || "—")}</span>
     </div>
   `).join("") || '<p class="note">Todavía no hay eventos.</p>';
 
-  const active = (events || []).find(v => v.status === "active");
+  const active = (events || []).find(v=>v.status === "active");
 
   if(!active){
-    $("requests").innerHTML =
-      '<p class="note">No hay un evento activo.</p>';
-
+    $("requests").innerHTML='<p class="note">No hay un evento activo.</p>';
     msg("panelStatus","No hay evento activo.");
     return;
   }
@@ -274,113 +237,74 @@ async function load(){
     .order("created_at",{ascending:true});
 
   if(r){
-    $("requests").innerHTML =
-      "No se pudieron cargar pedidos: "+esc(r.message);
-
+    $("requests").innerHTML="No se pudieron cargar pedidos: "+esc(r.message);
     msg("panelStatus","Error al cargar pedidos.");
     return;
   }
 
   const pedidos = ordenarPedidos(req || []);
 
-  $("requests").innerHTML = pedidos.map(v => {
-
+  $("requests").innerHTML = pedidos.map(v=>{
     const tienePropina = v.tip_declared === true;
-    const confirmada = tienePropina && v.priority === true;
+    const confirmada = tienePropina &&
+      v.priority === true &&
+      v.payment_status === "paid";
 
     let identificacion = "";
 
-    if(tienePropina && confirmada){
-      identificacion = `
+    if(confirmada){
+      identificacion=`
         <div class="tip-label">PROPINA CONFIRMADA</div>
         <div class="tip-confirmed">
           PRIORIDAD CONFIRMADA — Orden por pago verificado
-        </div>
-      `;
+        </div>`;
     }else if(tienePropina){
-      identificacion = `
+      identificacion=`
         <div class="tip-label">PROPINA DECLARADA</div>
-        <div class="tip-pending">
-          PENDIENTE DE COMPROBAR EL PAGO
-        </div>
-      `;
+        <div class="tip-pending">PENDIENTE DE COMPROBAR EL PAGO</div>`;
     }
 
-    let botonPropina = "";
+    let botonPropina="";
 
     if(tienePropina && !confirmada && v.status === "pending"){
-      botonPropina = `
+      botonPropina=`
         <button class="confirm"
           onclick="confirmarPropina('${v.id}')">
           YA COMPROBÉ EL PAGO — CONFIRMAR PRIORIDAD
-        </button>
-      `;
+        </button>`;
     }
 
     return `
       <div class="event ${tienePropina ? "tip-event" : ""}">
-
-        <strong>
-          ${esc(v.song_title || "Canción")}
-          — ${esc(v.artist || "Artista no indicado")}
-        </strong>
-
+        <strong>${esc(v.song_title || "Canción")} — ${esc(v.artist || "Artista no indicado")}</strong>
         ${identificacion}
-
-        <span class="note">
-          Solicitó: ${esc(v.requester_name || "Sin nombre")}
-        </span>
-
+        <span class="note">Solicitó: ${esc(v.requester_name || "Sin nombre")}</span>
         <br>
+        <span class="note">Estado: ${esc(v.status || "pending")}</span>
 
-        <span class="note">
-          Estado: ${esc(v.status || "pending")}
-        </span>
-
-        ${v.dedication ? `
-          <p class="note">
-            Dedicatoria: ${esc(v.dedication)}
-          </p>
-        ` : ""}
+        ${v.dedication ? `<p class="note">Dedicatoria: ${esc(v.dedication)}</p>` : ""}
 
         <div class="event-buttons">
-
           ${botonPropina}
-
-          <button onclick="cambiarEstado('${v.id}','playing')">
-            Sonando
-          </button>
-
-          <button class="played"
-            onclick="cambiarEstado('${v.id}','played')">
-            Reproducida
-          </button>
-
-          <button class="danger"
-            onclick="cambiarEstado('${v.id}','rejected')">
-            Rechazar
-          </button>
-
+          <button onclick="cambiarEstado('${v.id}','playing')">Sonando</button>
+          <button class="played" onclick="cambiarEstado('${v.id}','played')">Reproducida</button>
+          <button class="danger" onclick="cambiarEstado('${v.id}','rejected')">Rechazar</button>
         </div>
-
-      </div>
-    `;
-
+      </div>`;
   }).join("") || '<p class="note">Aún no hay pedidos.</p>';
 
   msg("panelStatus","Pedidos actualizados correctamente.");
 }
 
 async function activarTiempoReal(){
-
   if(canalPedidos){
     await client.removeChannel(canalPedidos);
-    canalPedidos = null;
+    canalPedidos=null;
   }
 
   msg("realtimeStatus","Conexión en tiempo real: autenticando...");
 
-  const {data,error} = await client.auth.getSession();
+  const {data,error}=await client.auth.getSession();
 
   if(error || !data.session){
     msg("realtimeStatus","No se pudo obtener la sesión de usuario.");
@@ -394,31 +318,23 @@ async function activarTiempoReal(){
     return;
   }
 
-  canalPedidos = client
+  canalPedidos=client
     .channel("pedidos-en-vivo")
-    .on(
-      "postgres_changes",
-      {
-        event:"*",
-        schema:"public",
-        table:"song_requests"
-      },
-      (payload)=>{
-        console.log("Cambio recibido desde Supabase:",payload);
-        load();
-      }
-    )
+    .on("postgres_changes",{
+      event:"*",
+      schema:"public",
+      table:"song_requests"
+    },()=>{
+      load();
+    })
     .subscribe((status,error)=>{
-
-      console.log("Estado Realtime:",status,error || "");
-
-      if(status === "SUBSCRIBED"){
+      if(status==="SUBSCRIBED"){
         msg("realtimeStatus","Conexión en tiempo real: CONECTADA.");
-      }else if(status === "CHANNEL_ERROR"){
+      }else if(status==="CHANNEL_ERROR"){
         msg("realtimeStatus","Error de conexión Realtime: "+(error?.message || "Revisar Supabase."));
-      }else if(status === "TIMED_OUT"){
+      }else if(status==="TIMED_OUT"){
         msg("realtimeStatus","La conexión agotó el tiempo de espera.");
-      }else if(status === "CLOSED"){
+      }else if(status==="CLOSED"){
         msg("realtimeStatus","Conexión en tiempo real: CERRADA.");
       }else{
         msg("realtimeStatus","Conexión en tiempo real: "+status);
@@ -427,42 +343,55 @@ async function activarTiempoReal(){
 }
 
 window.confirmarPropina = async function(id){
-
-  const aceptar = confirm(
-    "¿Ya comprobaste que la propina ingresó en Mercado Pago?\n\n" +
+  const aceptar=confirm(
+    "¿Ya comprobaste que la propina ingresó en Mercado Pago?\n\n"+
     "Al confirmar, el pedido tendrá prioridad después del tema que está sonando."
   );
 
   if(!aceptar) return;
 
-  msg("panelStatus","Confirmando propina y prioridad...");
+  msg("panelStatus","Intentando confirmar propina...");
 
-  const {error} = await client
-    .from("song_requests")
-    .update({
-      priority:true,
-      payment_status:"paid",
-      paid_at:new Date().toISOString()
-    })
-    .eq("id",id)
-    .eq("tip_declared",true)
-    .eq("priority",false)
-    .eq("status","pending");
+  try{
+    const {data,error}=await client
+      .from("song_requests")
+      .update({
+        priority:true,
+        payment_status:"paid",
+        paid_at:new Date().toISOString()
+      })
+      .eq("id",id)
+      .eq("tip_declared",true)
+      .eq("priority",false)
+      .eq("status","pending")
+      .select("id,song_title,priority,payment_status,paid_at,status");
 
-  if(error){
-    msg("panelStatus","No se pudo confirmar: "+error.message);
-    return;
+    if(error){
+      msg("panelStatus","ERROR AL CONFIRMAR: "+error.message);
+      alert("Error de Supabase:\n"+error.message);
+      return;
+    }
+
+    if(!data || data.length===0){
+      msg("panelStatus","Supabase no modificó ningún pedido. Puede ser un problema de permisos o condiciones.");
+      alert("No se modificó ningún pedido.\n\nLa cuenta no tiene permiso para actualizarlo o el pedido ya no cumple las condiciones.");
+      return;
+    }
+
+    msg("panelStatus","¡Propina confirmada y prioridad activada!");
+    alert("¡Confirmación guardada correctamente!");
+    await load();
+
+  }catch(error){
+    msg("panelStatus","Error inesperado: "+error.message);
+    alert("Error inesperado:\n"+error.message);
   }
-
-  msg("panelStatus","Propina confirmada. Prioridad activada.");
-  await load();
 };
 
-window.cambiarEstado = async function(id,nuevoEstado){
-
+window.cambiarEstado=async function(id,nuevoEstado){
   msg("panelStatus","Actualizando estado...");
 
-  const {error} = await client
+  const {error}=await client
     .from("song_requests")
     .update({status:nuevoEstado})
     .eq("id",id);
@@ -473,15 +402,13 @@ window.cambiarEstado = async function(id,nuevoEstado){
   }
 
   msg("panelStatus","Estado actualizado correctamente.");
-
   await load();
 };
 
-$("loginBtn").onclick = async()=>{
-
+$("loginBtn").onclick=async()=>{
   msg("loginStatus","Conectando...");
 
-  const {error} = await client.auth.signInWithPassword({
+  const {error}=await client.auth.signInWithPassword({
     email:$("email").value.trim(),
     password:$("password").value
   });
@@ -495,31 +422,26 @@ $("loginBtn").onclick = async()=>{
   $("panel").classList.remove("hidden");
 
   msg("panelStatus","Sesión iniciada.");
-
   await activarTiempoReal();
   await load();
 };
 
-$("logoutBtn").onclick = async()=>{
-
+$("logoutBtn").onclick=async()=>{
   if(canalPedidos){
     await client.removeChannel(canalPedidos);
-    canalPedidos = null;
+    canalPedidos=null;
   }
 
   await client.auth.signOut();
-
   $("panel").classList.add("hidden");
   $("loginCard").classList.remove("hidden");
 
   msg("loginStatus","Sesión cerrada.");
-
   msg("realtimeStatus","Conexión en tiempo real: esperando...");
 };
 
-$("createBtn").onclick = async()=>{
-
-  const name = $("eventName").value.trim();
+$("createBtn").onclick=async()=>{
+  const name=$("eventName").value.trim();
 
   if(!name){
     msg("panelStatus","Escribí el nombre del evento.");
@@ -528,7 +450,7 @@ $("createBtn").onclick = async()=>{
 
   msg("panelStatus","Creando evento...");
 
-  const {error} = await client
+  const {error}=await client
     .from("events")
     .insert({name,status:"active"});
 
@@ -537,15 +459,12 @@ $("createBtn").onclick = async()=>{
     return;
   }
 
-  $("eventName").value = "";
-
+  $("eventName").value="";
   msg("panelStatus","Evento creado.");
-
   await load();
 };
 
-$("refreshBtn").onclick = load;
-
+$("refreshBtn").onclick=load;
 </script>
 </body>
 </html>
