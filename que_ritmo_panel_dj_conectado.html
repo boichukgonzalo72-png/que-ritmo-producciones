@@ -197,6 +197,7 @@ $("loginBtn").onclick = async () => {
   $("loginCard").classList.add("hidden");
   $("panel").classList.remove("hidden");
   msg("panelStatus","Sesión iniciada.");
+ activarTiempoReal();
   await load();
 };
 
@@ -230,7 +231,26 @@ $("createBtn").onclick = async () => {
   msg("panelStatus","Evento creado.");
   await load();
 };
+let canalPedidos = null;
 
+function activarTiempoReal(){
+  if(canalPedidos){
+    client.removeChannel(canalPedidos);
+  }
+
+  canalPedidos = client
+    .channel("pedidos-en-vivo")
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "song_requests"
+      },
+      () => load()
+    )
+    .subscribe();
+}
 $("refreshBtn").onclick = load;
 </script>
 </body>
