@@ -249,7 +249,9 @@ function activarTiempoReal(){
       },
       () => load()
     )
-    .subscribe();
+   .subscribe((status) => {
+  msg("panelStatus", "Conexión en tiempo real: " + status);
+});
 }
 $("refreshBtn").onclick = load;
 </script>
