@@ -80,9 +80,11 @@ button.played{background:#167b57}
     <h2 style="margin-top:24px">Pedidos de canciones</h2>
     <button class="secondary" id="refreshBtn">Actualizar pedidos</button>
     <div id="requests"></div>
+
     <div class="status" id="panelStatus">Conectado.</div>
+    <div class="status" id="realtimeStatus">Conexión en tiempo real: esperando...</div>
   </section>
-<div class="status" id="realtimeStatus">Conexión en tiempo real: esperando...</div>
+
   <p class="note">
     Panel privado de QUE RITMO PRODUCCIONES.
     Las propinas y prioridades se incorporarán con confirmación segura del pago.
@@ -96,6 +98,8 @@ const SUPABASE_KEY = "sb_publishable_7gSRmkpKAS5-4QDLiLcTMw_tZgWbFEj";
 
 const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
+
+let canalPedidos = null;
 
 function msg(id, text){
   $(id).textContent = text;
@@ -164,6 +168,59 @@ async function load(){
   msg("panelStatus","Pedidos actualizados correctamente.");
 }
 
+async function activarTiempoReal(){
+  if(canalPedidos){
+    await client.removeChannel(canalPedidos);
+    canalPedidos = null;
+  }
+
+  msg("realtimeStatus","Conexión en tiempo real: autenticando...");
+
+  const {data,error} = await client.auth.getSession();
+
+  if(error || !data.session){
+    msg("realtimeStatus","No se pudo obtener la sesión de usuario.");
+    return;
+  }
+
+  try{
+    await client.realtime.setAuth(data.session.access_token);
+  }catch(error){
+    msg("realtimeStatus","Error de autenticación Realtime: "+error.message);
+    return;
+  }
+
+  canalPedidos = client
+    .channel("pedidos-en-vivo")
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "song_requests"
+      },
+      (payload) => {
+        console.log("Cambio recibido desde Supabase:",payload);
+        load();
+      }
+    )
+    .subscribe((status,error) => {
+      console.log("Estado Realtime:",status,error || "");
+
+      if(status === "SUBSCRIBED"){
+        msg("realtimeStatus","Conexión en tiempo real: CONECTADA.");
+      }else if(status === "CHANNEL_ERROR"){
+        msg("realtimeStatus","Error de conexión Realtime: "+(error?.message || "Revisar Supabase."));
+      }else if(status === "TIMED_OUT"){
+        msg("realtimeStatus","La conexión agotó el tiempo de espera.");
+      }else if(status === "CLOSED"){
+        msg("realtimeStatus","Conexión en tiempo real: CERRADA.");
+      }else{
+        msg("realtimeStatus","Conexión en tiempo real: "+status);
+      }
+    });
+}
+
 window.cambiarEstado = async function(id,nuevoEstado){
   msg("panelStatus","Actualizando estado...");
 
@@ -196,16 +253,23 @@ $("loginBtn").onclick = async () => {
 
   $("loginCard").classList.add("hidden");
   $("panel").classList.remove("hidden");
+
   msg("panelStatus","Sesión iniciada.");
- activarTiempoReal();
+  await activarTiempoReal();
   await load();
 };
 
 $("logoutBtn").onclick = async () => {
+  if(canalPedidos){
+    await client.removeChannel(canalPedidos);
+    canalPedidos = null;
+  }
+
   await client.auth.signOut();
   $("panel").classList.add("hidden");
   $("loginCard").classList.remove("hidden");
   msg("loginStatus","Sesión cerrada.");
+  msg("realtimeStatus","Conexión en tiempo real: esperando...");
 };
 
 $("createBtn").onclick = async () => {
@@ -231,33 +295,8 @@ $("createBtn").onclick = async () => {
   msg("panelStatus","Evento creado.");
   await load();
 };
-let canalPedidos = null;
 
-function activarTiempoReal(){
-  if(canalPedidos){
-    client.removeChannel(canalPedidos);
-  }
-
-  canalPedidos = client
-    .channel("pedidos-en-vivo")
-    .on(
-      "postgres_changes",
-      {
-        event: "*",
-        schema: "public",
-        table: "song_requests"
-      },
-      (payload) => {
-  console.log("Nuevo pedido recibido:", payload);
-  load();
-}
-    )
-   .subscribe((status) => {
-  msg("realtimeStatus", "Conexión en tiempo real: " + status);
-});
-}
 $("refreshBtn").onclick = load;
 </script>
 </body>
 </html>
-
