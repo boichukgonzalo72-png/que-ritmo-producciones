@@ -149,6 +149,15 @@
       font-size: 14px;
     }
 
+    .closed-message {
+      color: #63caff;
+      font-weight: bold;
+      padding: 14px;
+      border: 1px solid #008cff;
+      border-radius: 12px;
+      background: #008cff18;
+    }
+
     .footer {
       text-align: center;
       color: #777;
@@ -160,7 +169,6 @@
 
 <body>
   <main class="container">
-
     <div class="logo">QUE <span>RITMO</span></div>
     <div class="subtitle">PRODUCCIONES</div>
 
@@ -203,7 +211,6 @@
       ></textarea>
 
       <div class="tip-option">
-
         <label class="tip-check" for="tipDeclared">
           <input type="checkbox" id="tipDeclared">
           Quiero dejar una propina
@@ -214,7 +221,6 @@
           sea el próximo tema después del que está sonando!
           El DJ comprobará el pago y confirmará la prioridad.
         </p>
-
       </div>
 
       <button id="sendButton" type="submit" disabled>
@@ -228,7 +234,6 @@
     <div class="footer">
       QUE RITMO PRODUCCIONES ©
     </div>
-
   </main>
 
   <script>
@@ -251,8 +256,24 @@
     const form = document.getElementById("requestForm");
     const button = document.getElementById("sendButton");
     const message = document.getElementById("message");
+    const eventName = document.getElementById("eventName");
+
+    function showClosedMessage() {
+      activeEvent = null;
+      button.disabled = true;
+      button.textContent = "PEDIDOS CERRADOS";
+      eventName.textContent = "EVENTO FINALIZADO";
+
+      message.innerHTML =
+        "<div class='closed-message'>" +
+        "Este evento ya finalizó.<br>" +
+        "Próximamente habrá nuevos pedidos. 🎶" +
+        "</div>";
+    }
 
     async function loadEvent() {
+      button.disabled = true;
+      activeEvent = null;
 
       const { data, error } = await supabaseClient
         .from("events")
@@ -263,9 +284,7 @@
         .maybeSingle();
 
       if (error) {
-        document.getElementById("eventName").textContent =
-          "No pudimos cargar el evento.";
-
+        eventName.textContent = "No pudimos cargar el evento.";
         message.textContent =
           "Intentá nuevamente más tarde.";
 
@@ -274,28 +293,25 @@
       }
 
       if (!data) {
-        document.getElementById("eventName").textContent =
-          "No hay eventos abiertos.";
-
-        message.textContent =
-          "Por el momento no se reciben pedidos.";
-
+        showClosedMessage();
         return;
       }
 
       activeEvent = data;
-
-      document.getElementById("eventName").textContent =
-        data.name;
+      eventName.textContent = data.name;
+      message.textContent = "";
 
       button.disabled = false;
+      button.textContent = "ENVIAR MI PEDIDO";
     }
 
     form.addEventListener("submit", async (e) => {
-
       e.preventDefault();
 
-      if (!activeEvent) return;
+      if (!activeEvent) {
+        showClosedMessage();
+        return;
+      }
 
       button.disabled = true;
       button.textContent = "ENVIANDO...";
@@ -334,22 +350,29 @@
         });
 
       if (error) {
-
         console.error(error);
+
+        button.textContent = "ENVIAR MI PEDIDO";
+
+        // Comprobamos si el evento fue cerrado mientras
+        // la persona tenía abierta la página.
+        await loadEvent();
+
+        if (!activeEvent) {
+          showClosedMessage();
+          return;
+        }
 
         message.textContent =
           "No se pudo enviar el pedido. Intentá nuevamente.";
 
         button.disabled = false;
-        button.textContent = "ENVIAR MI PEDIDO";
-
         return;
       }
 
       form.reset();
 
       if (tipDeclared) {
-
         message.innerHTML =
           "¡Tu pedido fue enviado correctamente! 🎶" +
           "<p style='color:#63caff;font-weight:bold'>" +
@@ -361,21 +384,16 @@
           "<p style='font-size:12px;color:#aaa'>" +
           "Una vez comprobada tu propina, el DJ podrá confirmar " +
           "tu prioridad para el próximo tema.</p>";
-
       } else {
-
         message.textContent =
           "¡Tu pedido fue enviado correctamente! 🎶";
-
       }
 
       button.textContent = "ENVIAR MI PEDIDO";
       button.disabled = false;
-
     });
 
     loadEvent();
   </script>
-
 </body>
 </html>
