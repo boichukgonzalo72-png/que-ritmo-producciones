@@ -247,7 +247,10 @@ function activarTiempoReal(){
         schema: "public",
         table: "song_requests"
       },
-      () => load()
+      (payload) => {
+  console.log("Nuevo pedido recibido:", payload);
+  load();
+}
     )
    .subscribe((status) => {
   msg("panelStatus", "Conexión en tiempo real: " + status);
