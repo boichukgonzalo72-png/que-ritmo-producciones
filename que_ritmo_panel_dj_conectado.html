@@ -139,6 +139,12 @@ button.confirm{background:linear-gradient(90deg,#008cff,#00c5e8)}
     <label>Nombre del evento</label>
     <input id="eventName" placeholder="Ej. Baile del sábado">
     <button id="createBtn">Crear y activar evento</button>
+
+    <div id="activeEventControls" class="hidden">
+      <button class="danger" id="closeEventBtn">CERRAR EVENTO</button>
+      <p class="note">Al cerrar el evento, dejará de recibir nuevos pedidos. Los pedidos recibidos y el historial se conservarán.</p>
+    </div>
+
     <div id="events"></div>
 
     <h2 style="margin-top:24px">Pedidos de canciones</h2>
@@ -169,6 +175,7 @@ const client = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $ = id => document.getElementById(id);
 
 let canalPedidos = null;
+let eventoActivoId = null;
 
 function msg(id,text){
   $(id).textContent = text;
@@ -223,6 +230,9 @@ async function load(){
   `).join("") || '<p class="note">Todavía no hay eventos.</p>';
 
   const active = (events || []).find(v=>v.status === "active");
+
+  eventoActivoId = active ? active.id : null;
+  $("activeEventControls").classList.toggle("hidden",!active);
 
   if(!active){
     $("requests").innerHTML='<p class="note">No hay un evento activo.</p>';
@@ -295,6 +305,57 @@ async function load(){
 
   msg("panelStatus","Pedidos actualizados correctamente.");
 }
+
+window.cerrarEvento = async function(){
+  if(!eventoActivoId){
+    msg("panelStatus","No hay un evento activo para cerrar.");
+    return;
+  }
+
+  const aceptar=confirm(
+    "¿Seguro que querés cerrar este evento?\n\n"+
+    "Se dejarán de recibir pedidos nuevos. "+
+    "Los pedidos existentes y el historial se conservarán."
+  );
+
+  if(!aceptar) return;
+
+  msg("panelStatus","Cerrando evento...");
+
+  try{
+    const {data,error}=await client
+      .from("events")
+      .update({
+        status:"closed",
+        requests_open:false,
+        is_active:false,
+        closed_at:new Date().toISOString()
+      })
+      .eq("id",eventoActivoId)
+      .eq("status","active")
+      .select("id,status,requests_open,is_active,closed_at");
+
+    if(error){
+      msg("panelStatus","No se pudo cerrar el evento: "+error.message);
+      alert("Error de Supabase:\n"+error.message);
+      return;
+    }
+
+    if(!data || data.length===0){
+      msg("panelStatus","No se modificó el evento. Revisá los permisos o su estado.");
+      alert("No se pudo cerrar el evento. No se modificó ningún registro.");
+      return;
+    }
+
+    eventoActivoId=null;
+    alert("¡Evento cerrado correctamente! Los pedidos y el historial se conservaron.");
+    await load();
+
+  }catch(error){
+    msg("panelStatus","Error inesperado: "+error.message);
+    alert("Error inesperado:\n"+error.message);
+  }
+};
 
 async function activarTiempoReal(){
   if(canalPedidos){
@@ -373,7 +434,7 @@ window.confirmarPropina = async function(id){
     }
 
     if(!data || data.length===0){
-      msg("panelStatus","Supabase no modificó ningún pedido. Puede ser un problema de permisos o condiciones.");
+      msg("panelStatus","Supabase no modificó ningún pedido.");
       alert("No se modificó ningún pedido.\n\nLa cuenta no tiene permiso para actualizarlo o el pedido ya no cumple las condiciones.");
       return;
     }
@@ -464,6 +525,7 @@ $("createBtn").onclick=async()=>{
   await load();
 };
 
+$("closeEventBtn").onclick=window.cerrarEvento;
 $("refreshBtn").onclick=load;
 </script>
 </body>
