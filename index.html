@@ -6,8 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>QUE RITMO PRODUCCIONES - Pedí tu canción</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
   <style>
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
       min-height: 100vh;
@@ -19,6 +21,7 @@
       justify-content: center;
       align-items: center;
     }
+
     .container {
       width: 100%;
       max-width: 480px;
@@ -28,13 +31,16 @@
       padding: 28px 22px;
       box-shadow: 0 0 35px #008cff18;
     }
+
     .logo {
       text-align: center;
       font-size: 27px;
       font-weight: 900;
       letter-spacing: 1px;
     }
+
     .logo span { color: #00aaff; }
+
     .subtitle {
       text-align: center;
       color: #f044c5;
@@ -42,19 +48,23 @@
       letter-spacing: 2px;
       margin: 5px 0 25px;
     }
+
     h2 { text-align: center; font-size: 21px; }
+
     .event {
       text-align: center;
       color: #00b7ff;
       font-weight: bold;
       margin-bottom: 24px;
     }
+
     label {
       display: block;
       margin: 15px 0 7px;
       color: #ddd;
       font-size: 14px;
     }
+
     input, textarea {
       width: 100%;
       padding: 14px;
@@ -65,8 +75,16 @@
       font-size: 16px;
       outline: none;
     }
-    input:focus, textarea:focus { border-color: #00aaff; }
-    textarea { resize: vertical; min-height: 75px; }
+
+    input:focus, textarea:focus {
+      border-color: #00aaff;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 75px;
+    }
+
     .tip-option {
       margin-top: 20px;
       padding: 15px;
@@ -74,6 +92,7 @@
       border-radius: 12px;
       background: #008cff18;
     }
+
     .tip-check {
       display: flex;
       align-items: center;
@@ -83,17 +102,20 @@
       font-weight: bold;
       cursor: pointer;
     }
+
     .tip-check input {
       width: 20px;
       height: 20px;
       accent-color: #00aaff;
     }
+
     .tip-info {
       color: #b8cde0;
       font-size: 12px;
       line-height: 1.5;
       margin: 10px 0 0;
     }
+
     button, .payment-link {
       display: block;
       width: 100%;
@@ -109,17 +131,24 @@
       cursor: pointer;
       background: linear-gradient(100deg, #008cff, #d82caa);
     }
+
     .payment-link {
       background: #009fe3;
       margin-top: 12px;
     }
-    button:disabled { opacity: .5; cursor: not-allowed; }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
     #message {
       text-align: center;
       margin-top: 18px;
       line-height: 1.5;
       font-size: 14px;
     }
+
     .footer {
       text-align: center;
       color: #777;
@@ -128,48 +157,89 @@
     }
   </style>
 </head>
+
 <body>
   <main class="container">
+
     <div class="logo">QUE <span>RITMO</span></div>
     <div class="subtitle">PRODUCCIONES</div>
+
     <h2>¡Pedí tu canción!</h2>
-    <div class="event" id="eventName">Buscando evento...</div>
+
+    <div class="event" id="eventName">
+      Buscando evento...
+    </div>
 
     <form id="requestForm">
+
       <label for="song">Nombre de la canción *</label>
-      <input id="song" maxlength="150" required placeholder="¿Qué canción querés escuchar?">
+      <input
+        id="song"
+        maxlength="150"
+        required
+        placeholder="¿Qué canción querés escuchar?"
+      >
 
       <label for="artist">Artista *</label>
-      <input id="artist" maxlength="150" required placeholder="¿Quién la canta?">
+      <input
+        id="artist"
+        maxlength="150"
+        required
+        placeholder="¿Quién la canta?"
+      >
 
       <label for="requester">Tu nombre (opcional)</label>
-      <input id="requester" maxlength="100" placeholder="¿Cómo te llamás?">
+      <input
+        id="requester"
+        maxlength="100"
+        placeholder="¿Cómo te llamás?"
+      >
 
       <label for="dedication">Dedicatoria (opcional)</label>
-      <textarea id="dedication" maxlength="500" placeholder="Dejá tu mensaje o dedicatoria..."></textarea>
+      <textarea
+        id="dedication"
+        maxlength="500"
+        placeholder="Dejá tu mensaje o dedicatoria..."
+      ></textarea>
 
       <div class="tip-option">
+
         <label class="tip-check" for="tipDeclared">
           <input type="checkbox" id="tipDeclared">
           Quiero dejar una propina
         </label>
+
         <p class="tip-info">
-          Tu pedido quedará identificado para que el DJ pueda comprobar la propina.
-          La prioridad se habilitará cuando el DJ confirme el pago.
+          ¡Con tu propina podés tener prioridad para que tu canción
+          sea el próximo tema después del que está sonando!
+          El DJ comprobará el pago y confirmará la prioridad.
         </p>
+
       </div>
 
-      <button id="sendButton" type="submit" disabled>ENVIAR MI PEDIDO</button>
+      <button id="sendButton" type="submit" disabled>
+        ENVIAR MI PEDIDO
+      </button>
+
     </form>
 
     <div id="message" role="status"></div>
-    <div class="footer">QUE RITMO PRODUCCIONES ©</div>
+
+    <div class="footer">
+      QUE RITMO PRODUCCIONES ©
+    </div>
+
   </main>
 
   <script>
-    const SUPABASE_URL = "https://chyynyvvtndzlaocgpkh.supabase.co";
-    const SUPABASE_KEY = "sb_publishable_7gSRmkpKAS5-4QDLiLcTMw_tZgWbFEj";
-    const PAYMENT_LINK = "https://mpago.la/1TiGQcJ";
+    const SUPABASE_URL =
+      "https://chyynyvvtndzlaocgpkh.supabase.co";
+
+    const SUPABASE_KEY =
+      "sb_publishable_7gSRmkpKAS5-4QDLiLcTMw_tZgWbFEj";
+
+    const PAYMENT_LINK =
+      "https://mpago.la/1TiGQcJ";
 
     const supabaseClient = window.supabase.createClient(
       SUPABASE_URL,
@@ -183,6 +253,7 @@
     const message = document.getElementById("message");
 
     async function loadEvent() {
+
       const { data, error } = await supabaseClient
         .from("events")
         .select("id, name")
@@ -194,7 +265,10 @@
       if (error) {
         document.getElementById("eventName").textContent =
           "No pudimos cargar el evento.";
-        message.textContent = "Intentá nuevamente más tarde.";
+
+        message.textContent =
+          "Intentá nuevamente más tarde.";
+
         console.error(error);
         return;
       }
@@ -202,28 +276,45 @@
       if (!data) {
         document.getElementById("eventName").textContent =
           "No hay eventos abiertos.";
-        message.textContent = "Por el momento no se reciben pedidos.";
+
+        message.textContent =
+          "Por el momento no se reciben pedidos.";
+
         return;
       }
 
       activeEvent = data;
-      document.getElementById("eventName").textContent = data.name;
+
+      document.getElementById("eventName").textContent =
+        data.name;
+
       button.disabled = false;
     }
 
     form.addEventListener("submit", async (e) => {
+
       e.preventDefault();
+
       if (!activeEvent) return;
 
       button.disabled = true;
       button.textContent = "ENVIANDO...";
       message.textContent = "";
 
-      const song = document.getElementById("song").value.trim();
-      const artist = document.getElementById("artist").value.trim();
-      const requester = document.getElementById("requester").value.trim();
-      const dedication = document.getElementById("dedication").value.trim();
-      const tipDeclared = document.getElementById("tipDeclared").checked;
+      const song =
+        document.getElementById("song").value.trim();
+
+      const artist =
+        document.getElementById("artist").value.trim();
+
+      const requester =
+        document.getElementById("requester").value.trim();
+
+      const dedication =
+        document.getElementById("dedication").value.trim();
+
+      const tipDeclared =
+        document.getElementById("tipDeclared").checked;
 
       const { error } = await supabaseClient
         .from("song_requests")
@@ -243,35 +334,48 @@
         });
 
       if (error) {
+
         console.error(error);
+
         message.textContent =
           "No se pudo enviar el pedido. Intentá nuevamente.";
+
         button.disabled = false;
         button.textContent = "ENVIAR MI PEDIDO";
+
         return;
       }
 
       form.reset();
 
       if (tipDeclared) {
+
         message.innerHTML =
           "¡Tu pedido fue enviado correctamente! 🎶" +
-          "<p style='color:#63caff;font-weight:bold'>PROPINA DECLARADA</p>" +
+          "<p style='color:#63caff;font-weight:bold'>" +
+          "PROPINA DECLARADA</p>" +
           "<p>Ahora podés realizar tu pago:</p>" +
           "<a class='payment-link' href='" + PAYMENT_LINK +
           "' target='_blank' rel='noopener noreferrer'>" +
           "IR A MERCADO PAGO</a>" +
-          "<p style='font-size:12px;color:#aaa'>El DJ comprobará el pago antes de confirmar la prioridad.</p>";
+          "<p style='font-size:12px;color:#aaa'>" +
+          "Una vez comprobada tu propina, el DJ podrá confirmar " +
+          "tu prioridad para el próximo tema.</p>";
+
       } else {
+
         message.textContent =
           "¡Tu pedido fue enviado correctamente! 🎶";
+
       }
 
       button.textContent = "ENVIAR MI PEDIDO";
       button.disabled = false;
+
     });
 
     loadEvent();
   </script>
+
 </body>
 </html>
