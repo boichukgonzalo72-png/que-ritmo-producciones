@@ -67,7 +67,35 @@
     }
     input:focus, textarea:focus { border-color: #00aaff; }
     textarea { resize: vertical; min-height: 75px; }
-    button {
+    .tip-option {
+      margin-top: 20px;
+      padding: 15px;
+      border: 1px solid #008cff;
+      border-radius: 12px;
+      background: #008cff18;
+    }
+    .tip-check {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0;
+      color: #63caff;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .tip-check input {
+      width: 20px;
+      height: 20px;
+      accent-color: #00aaff;
+    }
+    .tip-info {
+      color: #b8cde0;
+      font-size: 12px;
+      line-height: 1.5;
+      margin: 10px 0 0;
+    }
+    button, .payment-link {
+      display: block;
       width: 100%;
       margin-top: 22px;
       padding: 16px;
@@ -76,8 +104,14 @@
       color: white;
       font-size: 16px;
       font-weight: bold;
+      text-align: center;
+      text-decoration: none;
       cursor: pointer;
       background: linear-gradient(100deg, #008cff, #d82caa);
+    }
+    .payment-link {
+      background: #009fe3;
+      margin-top: 12px;
     }
     button:disabled { opacity: .5; cursor: not-allowed; }
     #message {
@@ -114,6 +148,17 @@
       <label for="dedication">Dedicatoria (opcional)</label>
       <textarea id="dedication" maxlength="500" placeholder="Dejá tu mensaje o dedicatoria..."></textarea>
 
+      <div class="tip-option">
+        <label class="tip-check" for="tipDeclared">
+          <input type="checkbox" id="tipDeclared">
+          Quiero dejar una propina
+        </label>
+        <p class="tip-info">
+          Tu pedido quedará identificado para que el DJ pueda comprobar la propina.
+          La prioridad se habilitará cuando el DJ confirme el pago.
+        </p>
+      </div>
+
       <button id="sendButton" type="submit" disabled>ENVIAR MI PEDIDO</button>
     </form>
 
@@ -124,6 +169,7 @@
   <script>
     const SUPABASE_URL = "https://chyynyvvtndzlaocgpkh.supabase.co";
     const SUPABASE_KEY = "sb_publishable_7gSRmkpKAS5-4QDLiLcTMw_tZgWbFEj";
+    const PAYMENT_LINK = "https://mpago.la/1TiGQcJ";
 
     const supabaseClient = window.supabase.createClient(
       SUPABASE_URL,
@@ -131,6 +177,7 @@
     );
 
     let activeEvent = null;
+
     const form = document.getElementById("requestForm");
     const button = document.getElementById("sendButton");
     const message = document.getElementById("message");
@@ -145,14 +192,16 @@
         .maybeSingle();
 
       if (error) {
-        document.getElementById("eventName").textContent = "No pudimos cargar el evento.";
+        document.getElementById("eventName").textContent =
+          "No pudimos cargar el evento.";
         message.textContent = "Intentá nuevamente más tarde.";
         console.error(error);
         return;
       }
 
       if (!data) {
-        document.getElementById("eventName").textContent = "No hay eventos abiertos.";
+        document.getElementById("eventName").textContent =
+          "No hay eventos abiertos.";
         message.textContent = "Por el momento no se reciben pedidos.";
         return;
       }
@@ -174,6 +223,7 @@
       const artist = document.getElementById("artist").value.trim();
       const requester = document.getElementById("requester").value.trim();
       const dedication = document.getElementById("dedication").value.trim();
+      const tipDeclared = document.getElementById("tipDeclared").checked;
 
       const { error } = await supabaseClient
         .from("song_requests")
@@ -188,19 +238,35 @@
           priority_amount_ars: 0,
           payment_status: "not_required",
           payment_id: null,
-          paid_at: null
+          paid_at: null,
+          tip_declared: tipDeclared
         });
 
       if (error) {
         console.error(error);
-        message.textContent = "No se pudo enviar el pedido. Intentá nuevamente.";
+        message.textContent =
+          "No se pudo enviar el pedido. Intentá nuevamente.";
         button.disabled = false;
         button.textContent = "ENVIAR MI PEDIDO";
         return;
       }
 
       form.reset();
-      message.textContent = "¡Tu pedido fue enviado correctamente! 🎶";
+
+      if (tipDeclared) {
+        message.innerHTML =
+          "¡Tu pedido fue enviado correctamente! 🎶" +
+          "<p style='color:#63caff;font-weight:bold'>PROPINA DECLARADA</p>" +
+          "<p>Ahora podés realizar tu pago:</p>" +
+          "<a class='payment-link' href='" + PAYMENT_LINK +
+          "' target='_blank' rel='noopener noreferrer'>" +
+          "IR A MERCADO PAGO</a>" +
+          "<p style='font-size:12px;color:#aaa'>El DJ comprobará el pago antes de confirmar la prioridad.</p>";
+      } else {
+        message.textContent =
+          "¡Tu pedido fue enviado correctamente! 🎶";
+      }
+
       button.textContent = "ENVIAR MI PEDIDO";
       button.disabled = false;
     });
