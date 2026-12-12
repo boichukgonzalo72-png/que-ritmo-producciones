@@ -107,6 +107,7 @@
       width: 20px;
       height: 20px;
       accent-color: #00aaff;
+      flex-shrink: 0;
     }
 
     .tip-info {
@@ -114,6 +115,15 @@
       font-size: 12px;
       line-height: 1.5;
       margin: 10px 0 0;
+    }
+
+    .mode-notice {
+      display: none;
+      color: #63caff;
+      font-weight: bold;
+      font-size: 13px;
+      line-height: 1.5;
+      margin-top: 12px;
     }
 
     button, .payment-link {
@@ -133,8 +143,10 @@
     }
 
     .payment-link {
-      background: #009fe3;
-      margin-top: 12px;
+      background: linear-gradient(100deg, #008cff, #0066bb);
+      margin: 18px auto 0;
+      max-width: 320px;
+      box-shadow: 0 0 22px #008cff55;
     }
 
     button:disabled {
@@ -158,6 +170,12 @@
       background: #008cff18;
     }
 
+    .success-message {
+      color: #63caff;
+      font-weight: bold;
+      font-size: 17px;
+    }
+
     .footer {
       text-align: center;
       color: #777;
@@ -169,6 +187,7 @@
 
 <body>
   <main class="container">
+
     <div class="logo">QUE <span>RITMO</span></div>
     <div class="subtitle">PRODUCCIONES</div>
 
@@ -211,16 +230,23 @@
       ></textarea>
 
       <div class="tip-option">
+
         <label class="tip-check" for="tipDeclared">
           <input type="checkbox" id="tipDeclared">
           Quiero dejar una propina
         </label>
 
-        <p class="tip-info">
-          ¡Con tu propina podés tener prioridad para que tu canción
-          sea el próximo tema después del que está sonando!
+        <p class="tip-info" id="tipInfo">
+          Con tu propina podés tener prioridad para que tu canción
+          sea el próximo tema después del que está sonando.
           El DJ comprobará el pago y confirmará la prioridad.
         </p>
+
+        <div class="mode-notice" id="modeNotice">
+          ¡ATENCIÓN! El DJ habilitó solamente pedidos con propina.
+          Para enviar tu canción tenés que marcar esta opción.
+        </div>
+
       </div>
 
       <button id="sendButton" type="submit" disabled>
@@ -234,6 +260,7 @@
     <div class="footer">
       QUE RITMO PRODUCCIONES ©
     </div>
+
   </main>
 
   <script>
@@ -257,6 +284,9 @@
     const button = document.getElementById("sendButton");
     const message = document.getElementById("message");
     const eventName = document.getElementById("eventName");
+    const tipCheckbox = document.getElementById("tipDeclared");
+    const tipInfo = document.getElementById("tipInfo");
+    const modeNotice = document.getElementById("modeNotice");
 
     function showClosedMessage() {
       activeEvent = null;
@@ -271,13 +301,33 @@
         "</div>";
     }
 
+    function updateTipMode() {
+      const soloPropina =
+        activeEvent && activeEvent.tips_only_mode === true;
+
+      tipCheckbox.required = soloPropina;
+
+      if (soloPropina) {
+        modeNotice.style.display = "block";
+        tipInfo.textContent =
+          "La modalidad actual exige una propina para enviar tu canción. " +
+          "Después de enviar el pedido podrás ir a Mercado Pago.";
+      } else {
+        modeNotice.style.display = "none";
+        tipInfo.textContent =
+          "Con tu propina podés tener prioridad para que tu canción " +
+          "sea el próximo tema después del que está sonando. " +
+          "El DJ comprobará el pago y confirmará la prioridad.";
+      }
+    }
+
     async function loadEvent() {
       button.disabled = true;
       activeEvent = null;
 
       const { data, error } = await supabaseClient
         .from("events")
-        .select("id, name")
+        .select("id, name, tips_only_mode")
         .eq("status", "active")
         .eq("requests_open", true)
         .limit(1)
@@ -299,8 +349,10 @@
 
       activeEvent = data;
       eventName.textContent = data.name;
-      message.textContent = "";
 
+      updateTipMode();
+
+      message.textContent = "";
       button.disabled = false;
       button.textContent = "ENVIAR MI PEDIDO";
     }
@@ -314,8 +366,37 @@
       }
 
       button.disabled = true;
-      button.textContent = "ENVIANDO...";
+      button.textContent = "VERIFICANDO EVENTO...";
       message.textContent = "";
+
+      // Consultamos nuevamente el evento para detectar
+      // cambios realizados por el DJ mientras la página estaba abierta.
+
+      const { data: currentEvent, error: eventError } =
+        await supabaseClient
+          .from("events")
+          .select("id, name, tips_only_mode")
+          .eq("id", activeEvent.id)
+          .eq("status", "active")
+          .eq("requests_open", true)
+          .maybeSingle();
+
+      if (eventError) {
+        console.error(eventError);
+        button.disabled = false;
+        button.textContent = "ENVIAR MI PEDIDO";
+        message.textContent =
+          "No se pudo verificar el evento. Intentá nuevamente.";
+        return;
+      }
+
+      if (!currentEvent) {
+        showClosedMessage();
+        return;
+      }
+
+      activeEvent = currentEvent;
+      updateTipMode();
 
       const song =
         document.getElementById("song").value.trim();
@@ -329,8 +410,23 @@
       const dedication =
         document.getElementById("dedication").value.trim();
 
-      const tipDeclared =
-        document.getElementById("tipDeclared").checked;
+      const tipDeclared = tipCheckbox.checked;
+
+      if (
+        activeEvent.tips_only_mode === true &&
+        !tipDeclared
+      ) {
+        button.disabled = false;
+        button.textContent = "ENVIAR MI PEDIDO";
+
+        message.textContent =
+          "Para enviar tu canción tenés que marcar que querés dejar una propina.";
+
+        tipCheckbox.focus();
+        return;
+      }
+
+      button.textContent = "ENVIANDO...";
 
       const { error } = await supabaseClient
         .from("song_requests")
@@ -354,8 +450,6 @@
 
         button.textContent = "ENVIAR MI PEDIDO";
 
-        // Comprobamos si el evento fue cerrado mientras
-        // la persona tenía abierta la página.
         await loadEvent();
 
         if (!activeEvent) {
@@ -371,10 +465,13 @@
       }
 
       form.reset();
+      updateTipMode();
 
       if (tipDeclared) {
         message.innerHTML =
+          "<div class='success-message'>" +
           "¡Tu pedido fue enviado correctamente! 🎶" +
+          "</div>" +
           "<p style='color:#63caff;font-weight:bold'>" +
           "PROPINA DECLARADA</p>" +
           "<p>Ahora podés realizar tu pago:</p>" +
@@ -382,11 +479,13 @@
           "' target='_blank' rel='noopener noreferrer'>" +
           "IR A MERCADO PAGO</a>" +
           "<p style='font-size:12px;color:#aaa'>" +
-          "Una vez comprobada tu propina, el DJ podrá confirmar " +
-          "tu prioridad para el próximo tema.</p>";
+          "El DJ comprobará el ingreso antes de confirmar tu prioridad." +
+          "</p>";
       } else {
-        message.textContent =
-          "¡Tu pedido fue enviado correctamente! 🎶";
+        message.innerHTML =
+          "<div class='success-message'>" +
+          "¡Tu pedido fue enviado correctamente! 🎶" +
+          "</div>";
       }
 
       button.textContent = "ENVIAR MI PEDIDO";
