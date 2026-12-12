@@ -5,7 +5,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>QUE RITMO PRODUCCIONES — Panel DJ</title>
-
 <style>
 :root{
   --bg:#090b13;
@@ -109,9 +108,28 @@ button.confirm{background:linear-gradient(90deg,#008cff,#00c5e8)}
   font-weight:bold;
   margin:8px 0;
 }
+.tip-mode-box{
+  border:1px solid #159cff;
+  background:#10243b;
+  border-radius:12px;
+  padding:15px;
+  margin:14px 0;
+}
+.tip-mode-title{
+  color:#63caff;
+  font-weight:bold;
+  margin-bottom:8px;
+}
+.tip-mode-active{
+  color:#55e0ae;
+  font-weight:bold;
+}
+.tip-mode-inactive{
+  color:#9ba8bd;
+  font-weight:bold;
+}
 </style>
 </head>
-
 <body>
 <main>
 
@@ -141,8 +159,29 @@ button.confirm{background:linear-gradient(90deg,#008cff,#00c5e8)}
     <button id="createBtn">Crear y activar evento</button>
 
     <div id="activeEventControls" class="hidden">
+
+      <div class="tip-mode-box">
+        <div class="tip-mode-title">MODALIDAD DE PEDIDOS</div>
+
+        <div id="tipsOnlyStatus" class="tip-mode-inactive">
+          PEDIDOS NORMALES ACTIVADOS
+        </div>
+
+        <p class="note">
+          Activá esta opción para que el público solamente pueda enviar
+          canciones marcando que quiere dejar una propina.
+        </p>
+
+        <button id="tipsOnlyBtn" class="confirm">
+          ACTIVAR SOLO PEDIDOS CON PROPINA
+        </button>
+      </div>
+
       <button class="danger" id="closeEventBtn">CERRAR EVENTO</button>
-      <p class="note">Al cerrar el evento, dejará de recibir nuevos pedidos. Los pedidos recibidos y el historial se conservarán.</p>
+      <p class="note">
+        Al cerrar el evento, dejará de recibir nuevos pedidos.
+        Los pedidos recibidos y el historial se conservarán.
+      </p>
     </div>
 
     <div id="events"></div>
@@ -176,6 +215,7 @@ const $ = id => document.getElementById(id);
 
 let canalPedidos = null;
 let eventoActivoId = null;
+let modoSoloPropinaActivo = false;
 
 function msg(id,text){
   $(id).textContent = text;
@@ -185,6 +225,20 @@ function esc(s){
   return String(s ?? "").replace(/[&<>"']/g,c => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
   }[c]));
+}
+
+function actualizarBotonModoPropina(){
+  if(modoSoloPropinaActivo){
+    $("tipsOnlyStatus").textContent = "SOLO PEDIDOS CON PROPINA ACTIVADOS";
+    $("tipsOnlyStatus").className = "tip-mode-active";
+    $("tipsOnlyBtn").textContent = "DESACTIVAR SOLO PEDIDOS CON PROPINA";
+    $("tipsOnlyBtn").className = "danger";
+  }else{
+    $("tipsOnlyStatus").textContent = "PEDIDOS NORMALES ACTIVADOS";
+    $("tipsOnlyStatus").className = "tip-mode-inactive";
+    $("tipsOnlyBtn").textContent = "ACTIVAR SOLO PEDIDOS CON PROPINA";
+    $("tipsOnlyBtn").className = "confirm";
+  }
 }
 
 function ordenarPedidos(pedidos){
@@ -235,10 +289,14 @@ async function load(){
   $("activeEventControls").classList.toggle("hidden",!active);
 
   if(!active){
+    modoSoloPropinaActivo = false;
     $("requests").innerHTML='<p class="note">No hay un evento activo.</p>';
     msg("panelStatus","No hay evento activo.");
     return;
   }
+
+  modoSoloPropinaActivo = active.tips_only_mode === true;
+  actualizarBotonModoPropina();
 
   const {data:req,error:r} = await client
     .from("song_requests")
@@ -305,6 +363,65 @@ async function load(){
 
   msg("panelStatus","Pedidos actualizados correctamente.");
 }
+
+window.cambiarModoSoloPropina = async function(){
+  if(!eventoActivoId){
+    msg("panelStatus","No hay un evento activo.");
+    return;
+  }
+
+  const nuevoModo = !modoSoloPropinaActivo;
+
+  const pregunta = nuevoModo
+    ? "¿Activar SOLO PEDIDOS CON PROPINA?\n\nEl público tendrá que marcar la opción de propina para enviar su canción."
+    : "¿Desactivar SOLO PEDIDOS CON PROPINA?\n\nEl público podrá volver a enviar pedidos normales.";
+
+  if(!confirm(pregunta)) return;
+
+  $("tipsOnlyBtn").disabled = true;
+  msg("panelStatus","Guardando modalidad de pedidos...");
+
+  try{
+    const {data,error} = await client
+      .from("events")
+      .update({tips_only_mode:nuevoModo})
+      .eq("id",eventoActivoId)
+      .eq("status","active")
+      .select("id,tips_only_mode");
+
+    if(error){
+      msg("panelStatus","No se pudo cambiar la modalidad: "+error.message);
+      alert("Error de Supabase:\n"+error.message);
+      $("tipsOnlyBtn").disabled = false;
+      return;
+    }
+
+    if(!data || data.length===0){
+      msg("panelStatus","No se modificó el evento.");
+      alert("No se pudo guardar el cambio. Revisá que el evento siga activo.");
+      $("tipsOnlyBtn").disabled = false;
+      return;
+    }
+
+    modoSoloPropinaActivo = data[0].tips_only_mode === true;
+    actualizarBotonModoPropina();
+
+    msg(
+      "panelStatus",
+      modoSoloPropinaActivo
+        ? "¡Modo SOLO PEDIDOS CON PROPINA activado!"
+        : "Modo de pedidos normales activado."
+    );
+
+    await load();
+
+  }catch(error){
+    msg("panelStatus","Error inesperado: "+error.message);
+    alert("Error inesperado:\n"+error.message);
+  }
+
+  $("tipsOnlyBtn").disabled = false;
+};
 
 window.cerrarEvento = async function(){
   if(!eventoActivoId){
@@ -496,7 +613,6 @@ $("logoutBtn").onclick=async()=>{
   await client.auth.signOut();
   $("panel").classList.add("hidden");
   $("loginCard").classList.remove("hidden");
-
   msg("loginStatus","Sesión cerrada.");
   msg("realtimeStatus","Conexión en tiempo real: esperando...");
 };
@@ -525,6 +641,7 @@ $("createBtn").onclick=async()=>{
   await load();
 };
 
+$("tipsOnlyBtn").onclick=window.cambiarModoSoloPropina;
 $("closeEventBtn").onclick=window.cerrarEvento;
 $("refreshBtn").onclick=load;
 </script>
