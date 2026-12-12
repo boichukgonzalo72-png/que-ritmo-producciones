@@ -126,7 +126,7 @@
       margin-top: 12px;
     }
 
-    button, .payment-link {
+    button {
       display: block;
       width: 100%;
       margin-top: 22px;
@@ -137,16 +137,8 @@
       font-size: 16px;
       font-weight: bold;
       text-align: center;
-      text-decoration: none;
       cursor: pointer;
       background: linear-gradient(100deg, #008cff, #d82caa);
-    }
-
-    .payment-link {
-      background: linear-gradient(100deg, #008cff, #0066bb);
-      margin: 18px auto 0;
-      max-width: 320px;
-      box-shadow: 0 0 22px #008cff55;
     }
 
     button:disabled {
@@ -170,24 +162,87 @@
       background: #008cff18;
     }
 
-    .success-message {
-      color: #63caff;
-      font-weight: bold;
-      font-size: 17px;
-    }
-
     .footer {
       text-align: center;
       color: #777;
       font-size: 11px;
       margin-top: 25px;
     }
+
+    /* VENTANA CENTRADA DE MERCADO PAGO */
+
+    .payment-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(0, 0, 0, 0.88);
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .payment-modal.show {
+      display: flex;
+    }
+
+    .payment-box {
+      width: 100%;
+      max-width: 420px;
+      background: #151722;
+      border: 1px solid #008cff;
+      border-radius: 22px;
+      padding: 30px 22px;
+      text-align: center;
+      box-shadow: 0 0 35px #008cff55;
+    }
+
+    .success-message {
+      color: #63caff;
+      font-weight: bold;
+      font-size: 21px;
+      margin-bottom: 12px;
+    }
+
+    .payment-box p {
+      color: #ddd;
+      line-height: 1.5;
+    }
+
+    .payment-link {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 100%;
+      max-width: 320px;
+      min-height: 55px;
+      margin: 25px auto 0;
+      padding: 16px;
+      border-radius: 11px;
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+      text-decoration: none;
+      background: linear-gradient(100deg, #008cff, #0066bb);
+      box-shadow: 0 0 22px #008cff55;
+    }
+
+    .payment-note {
+      font-size: 12px;
+      color: #aaa !important;
+      margin-top: 20px;
+    }
+
+    .close-modal {
+      background: #292d40;
+      margin-top: 18px;
+    }
   </style>
 </head>
 
 <body>
-  <main class="container">
 
+  <main class="container">
     <div class="logo">QUE <span>RITMO</span></div>
     <div class="subtitle">PRODUCCIONES</div>
 
@@ -230,7 +285,6 @@
       ></textarea>
 
       <div class="tip-option">
-
         <label class="tip-check" for="tipDeclared">
           <input type="checkbox" id="tipDeclared">
           Quiero dejar una propina
@@ -246,7 +300,6 @@
           ¡ATENCIÓN! El DJ habilitó solamente pedidos con propina.
           Para enviar tu canción tenés que marcar esta opción.
         </div>
-
       </div>
 
       <button id="sendButton" type="submit" disabled>
@@ -260,8 +313,42 @@
     <div class="footer">
       QUE RITMO PRODUCCIONES ©
     </div>
-
   </main>
+
+  <!-- VENTANA CENTRADA DE PAGO -->
+  <div class="payment-modal" id="paymentModal">
+    <div class="payment-box">
+
+      <div class="success-message">
+        ¡Tu pedido fue enviado correctamente! 🎶
+      </div>
+
+      <p style="color:#63caff;font-weight:bold">
+        PROPINA DECLARADA
+      </p>
+
+      <p>Ahora podés realizar tu pago:</p>
+
+      <a
+        class="payment-link"
+        id="paymentButton"
+        href="https://mpago.la/1TiGQcJ"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        IR A MERCADO PAGO
+      </a>
+
+      <p class="payment-note">
+        El DJ comprobará el ingreso antes de confirmar tu prioridad.
+      </p>
+
+      <button class="close-modal" id="closeModal" type="button">
+        CERRAR
+      </button>
+
+    </div>
+  </div>
 
   <script>
     const SUPABASE_URL =
@@ -287,6 +374,15 @@
     const tipCheckbox = document.getElementById("tipDeclared");
     const tipInfo = document.getElementById("tipInfo");
     const modeNotice = document.getElementById("modeNotice");
+    const paymentModal = document.getElementById("paymentModal");
+    const paymentButton = document.getElementById("paymentButton");
+    const closeModal = document.getElementById("closeModal");
+
+    paymentButton.href = PAYMENT_LINK;
+
+    closeModal.addEventListener("click", () => {
+      paymentModal.classList.remove("show");
+    });
 
     function showClosedMessage() {
       activeEvent = null;
@@ -337,7 +433,6 @@
         eventName.textContent = "No pudimos cargar el evento.";
         message.textContent =
           "Intentá nuevamente más tarde.";
-
         console.error(error);
         return;
       }
@@ -368,9 +463,6 @@
       button.disabled = true;
       button.textContent = "VERIFICANDO EVENTO...";
       message.textContent = "";
-
-      // Consultamos nuevamente el evento para detectar
-      // cambios realizados por el DJ mientras la página estaba abierta.
 
       const { data: currentEvent, error: eventError } =
         await supabaseClient
@@ -418,7 +510,6 @@
       ) {
         button.disabled = false;
         button.textContent = "ENVIAR MI PEDIDO";
-
         message.textContent =
           "Para enviar tu canción tenés que marcar que querés dejar una propina.";
 
@@ -468,22 +559,11 @@
       updateTipMode();
 
       if (tipDeclared) {
-        message.innerHTML =
-          "<div class='success-message'>" +
-          "¡Tu pedido fue enviado correctamente! 🎶" +
-          "</div>" +
-          "<p style='color:#63caff;font-weight:bold'>" +
-          "PROPINA DECLARADA</p>" +
-          "<p>Ahora podés realizar tu pago:</p>" +
-          "<a class='payment-link' href='" + PAYMENT_LINK +
-          "' target='_blank' rel='noopener noreferrer'>" +
-          "IR A MERCADO PAGO</a>" +
-          "<p style='font-size:12px;color:#aaa'>" +
-          "El DJ comprobará el ingreso antes de confirmar tu prioridad." +
-          "</p>";
+        message.textContent = "";
+        paymentModal.classList.add("show");
       } else {
         message.innerHTML =
-          "<div class='success-message'>" +
+          "<div style='color:#63caff;font-weight:bold;font-size:17px'>" +
           "¡Tu pedido fue enviado correctamente! 🎶" +
           "</div>";
       }
@@ -494,5 +574,6 @@
 
     loadEvent();
   </script>
+
 </body>
 </html>
